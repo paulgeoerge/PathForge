@@ -1,0 +1,11 @@
+{
+  "name": "pathfinding-arena",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Interactive maze and pathfinding algorithm visualizer",
+  "scripts": {
+    "test": "node --test",
+    "serve": "node scripts/server.mjs"
+  }
+}

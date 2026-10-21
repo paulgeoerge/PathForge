@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="交互式迷宫与寻路算法可视化实验室" />
+    <title>Pathfinding Arena · 寻路竞技场</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="hero">
+      <div>
+        <p class="eyebrow">DATA STRUCTURES · ALGORITHM LAB</p>
+        <h1>Pathfinding <span>Arena</span></h1>
+        <p class="subtitle">把搜索过程变成一场看得见的竞赛。</p>
+      </div>
+      <div class="legend" aria-label="图例">
+        <span><i class="dot start"></i>起点</span>
+        <span><i class="dot end"></i>终点</span>
+        <span><i class="dot wall"></i>墙</span>
+        <span><i class="dot weight"></i>高代价</span>
+        <span><i class="dot visited"></i>已搜索</span>
+        <span><i class="dot path"></i>最短路径</span>
+      </div>
+    </header>
+
+    <main>
+      <section class="control-panel" aria-label="算法控制">
+        <div class="control-group grow">
+          <label for="algorithm">搜索算法</label>
+          <select id="algorithm">
+            <option value="astar">A* 启发式搜索</option>
+            <option value="dijkstra">Dijkstra 最短路</option>
+            <option value="bfs">BFS 广度优先</option>
+            <option value="dfs">DFS 深度优先</option>
+          </select>
+        </div>
+        <div class="control-group grow">
+          <label for="speed">动画速度 <output id="speed-value">中速</output></label>
+          <input id="speed" type="range" min="1" max="4" value="3" />
+        </div>
+        <button id="run" class="primary">▶ 开始寻路</button>
+        <button id="compare">⚑ 四算法对比</button>
+        <button id="clear-path">清除轨迹</button>
+      </section>
+
+      <section class="workspace">
+        <aside class="toolbox">
+          <h2>地图工具</h2>
+          <div class="tool-list" role="radiogroup" aria-label="绘制工具">
+            <button class="tool active" data-tool="wall" aria-pressed="true"><span>▦</span>绘制墙壁 <kbd>W</kbd></button>
+            <button class="tool" data-tool="weight" aria-pressed="false"><span>◆</span>高代价地块 <kbd>Q</kbd></button>
+            <button class="tool" data-tool="erase" aria-pressed="false"><span>⌫</span>橡皮擦 <kbd>E</kbd></button>
+            <button class="tool" data-tool="start" aria-pressed="false"><span>S</span>设置起点</button>
+            <button class="tool" data-tool="end" aria-pressed="false"><span>G</span>设置终点</button>
+          </div>
+          <hr />
+          <button id="maze" class="wide">生成随机迷宫</button>
+          <button id="weights" class="wide">撒入随机权重</button>
+          <button id="clear-grid" class="wide subtle">清空地图</button>
+          <div class="tip">
+            <strong>操作提示</strong>
+            <p>在地图上按住并拖动即可连续绘制。加权地块的移动代价为 5，普通地块为 1。</p>
+          </div>
+        </aside>
+
+        <section class="board-card">
+          <div class="board-topline">
+            <div><span class="status-dot"></span><span id="status">等待实验</span></div>
+            <span id="grid-size"></span>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="board" aria-label="迷宫网格"></canvas>
+          </div>
+          <div class="metrics" aria-live="polite">
+            <article><span>搜索状态</span><strong id="metric-result">—</strong></article>
+            <article><span>访问节点</span><strong id="metric-visited">0</strong></article>
+            <article><span>路径步数</span><strong id="metric-steps">0</strong></article>
+            <article><span>路径代价</span><strong id="metric-cost">0</strong></article>
+            <article><span>计算耗时</span><strong id="metric-time">0 ms</strong></article>
+          </div>
+        </section>
+      </section>
+
+      <section class="comparison-card" id="comparison-card" hidden>
+        <div class="section-heading">
+          <div>
+            <p class="eyebrow">EXPERIMENT REPORT</p>
+            <h2>算法对比结果</h2>
+          </div>
+          <p>同一地图、同一起终点下运行；计算耗时取浏览器单次测量。</p>
+        </div>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>算法</th><th>是否找到</th><th>访问节点</th><th>路径步数</th><th>路径代价</th><th>耗时</th><th>特点</th></tr></thead>
+            <tbody id="comparison-body"></tbody>
+          </table>
+        </div>
+        <p class="experiment-note" id="comparison-note"></p>
+      </section>
+
+      <section class="explainers">
+        <article><b>BFS</b><h3>逐层扩散</h3><p>用队列按距离层级搜索。无权图中保证最少步数，时间复杂度 O(V+E)。</p></article>
+        <article><b>DFS</b><h3>一路深入</h3><p>用栈优先探索分支。内存占用较小，但不保证获得最短路径。</p></article>
+        <article><b>Dijkstra</b><h3>代价优先</h3><p>用最小堆扩展当前总代价最低的节点，适合非负权图并保证最优。</p></article>
+        <article><b>A*</b><h3>目标导向</h3><p>在实际代价上加入曼哈顿距离估计，通常能更快地朝终点搜索。</p></article>
+      </section>
+    </main>
+
+    <footer>Pathfinding Arena · 数据结构与算法课程项目</footer>
+    <script type="module" src="src/app.js"></script>
+  </body>
+</html>
