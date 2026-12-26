@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CELL, astar, bfs, createGrid, dfs, dijkstra, generateMaze } from '../src/pathfinding.js';
+import { CELL, astar, bfs, cellsBetween, createGrid, dfs, dijkstra, generateMaze } from '../src/pathfinding.js';
 
 const start = { row: 0, col: 0 };
 const end = { row: 2, col: 2 };
@@ -57,6 +57,52 @@ test('起点等于终点时路径只包含该节点', () => {
   assert.equal(result.found, true);
   assert.equal(result.steps, 0);
   assert.equal(result.cost, 0);
+});
+
+// 独立的递归 DFS，邻居顺序同样是上、右、下、左。
+function recursiveDfs(grid, s, e) {
+  const seen = new Set();
+  const visited = [];
+  const walk = (row, col, path) => {
+    if (row < 0 || col < 0 || row >= grid.length || col >= grid[0].length) return null;
+    if (grid[row][col] === CELL.WALL || seen.has(`${row},${col}`)) return null;
+    seen.add(`${row},${col}`);
+    visited.push({ row, col });
+    const here = [...path, { row, col }];
+    if (row === e.row && col === e.col) return here;
+    return walk(row - 1, col, here) ?? walk(row, col + 1, here) ?? walk(row + 1, col, here) ?? walk(row, col - 1, here);
+  };
+  const path = walk(s.row, s.col, []) ?? [];
+  return { visited, path };
+}
+
+test('DFS 的访问顺序和路径与递归写法一致', () => {
+  const walled = createGrid(6, 7);
+  for (const [row, col] of [[0, 3], [1, 1], [2, 4], [3, 2], [4, 5], [5, 1]]) walled[row][col] = CELL.WALL;
+  const blocked = createGrid(5, 5);
+  for (let row = 0; row < 5; row++) blocked[row][3] = CELL.WALL;
+  const cases = [
+    [createGrid(3, 3), { row: 1, col: 1 }, { row: 1, col: 0 }],
+    [walled, { row: 2, col: 2 }, { row: 5, col: 0 }],
+    [blocked, { row: 2, col: 1 }, { row: 2, col: 4 }]
+  ];
+  for (const [grid, s, e] of cases) {
+    const { visited, path } = dfs(grid, s, e);
+    assert.deepEqual({ visited, path }, recursiveDfs(grid, s, e));
+  }
+});
+
+test('快速拖动时补齐的格子连续且包含两端', () => {
+  for (const [from, to] of [[[2, 2], [22, 42]], [[9, 5], [0, 5]], [[3, 8], [4, 1]], [[6, 6], [6, 6]]]) {
+    const a = { row: from[0], col: from[1] };
+    const b = { row: to[0], col: to[1] };
+    const cells = cellsBetween(a, b);
+    assert.deepEqual(cells[0], a);
+    assert.deepEqual(cells.at(-1), b);
+    for (let i = 1; i < cells.length; i++) {
+      assert.ok(Math.abs(cells[i].row - cells[i - 1].row) <= 1 && Math.abs(cells[i].col - cells[i - 1].col) <= 1);
+    }
+  }
 });
 
 test('迷宫生成器保持指定尺寸且起始格可通行', () => {

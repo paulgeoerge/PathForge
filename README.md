@@ -36,7 +36,7 @@
 npm run serve
 ```
 
-浏览器访问 <http://localhost:8080>。也可使用任意静态文件服务器。
+浏览器访问 <http://localhost:8080>。端口被占用时可以另指定一个：`npm run serve -- 8081`。也可使用任意静态文件服务器。
 
 运行自动测试需要 Node.js 18 或更高版本：
 
@@ -61,6 +61,8 @@ npm test
 - 加权图中的最低代价路径
 - 终点不可达
 - 起终点重合
+- DFS 的访问顺序和路径与递归写法一致
+- 快速拖动时补齐的格子连续
 - 迷宫尺寸与可通行性
 - 空网格、坐标越界等非法输入
 
@@ -75,6 +77,8 @@ PathfindingArena/
 ├── src/
 │   ├── app.js              # 界面、动画与交互
 │   └── pathfinding.js      # 算法与数据结构
+├── scripts/
+│   └── server.mjs          # 本地静态服务器
 ├── tests/
 │   └── pathfinding.test.js
 ├── package.json

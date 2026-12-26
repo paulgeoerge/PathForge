@@ -7,6 +7,15 @@ export function createGrid(rows, cols, fill = CELL.EMPTY) {
   return Array.from({ length: rows }, () => Array(cols).fill(fill));
 }
 
+// 返回从 from 到 to 的连续格子（含两端），相邻两格最多斜向相差一格。
+export function cellsBetween(from, to) {
+  const count = Math.max(Math.abs(to.row - from.row), Math.abs(to.col - from.col), 1);
+  return Array.from({ length: count + 1 }, (_, i) => ({
+    row: Math.round(from.row + (to.row - from.row) * i / count),
+    col: Math.round(from.col + (to.col - from.col) * i / count)
+  }));
+}
+
 function validate(grid, start, end) {
   if (!Array.isArray(grid) || grid.length === 0 || !Array.isArray(grid[0])) throw new Error('网格不能为空');
   const rows = grid.length;
@@ -73,22 +82,22 @@ export function dfs(grid, start, end) {
   validate(grid, start, end);
   const startKey = keyOf(start.row, start.col);
   const endKey = keyOf(end.row, end.col);
-  const stack = [[start.row, start.col]];
-  const seen = new Set([startKey]);
+  const stack = [{ row: start.row, col: start.col, parentKey: null }];
+  const seen = new Set();
   const cameFrom = new Map();
   const visited = [];
   while (stack.length) {
-    const [row, col] = stack.pop();
+    const { row, col, parentKey } = stack.pop();
+    const currentKey = keyOf(row, col);
+    // 出栈时才标记：入栈就标记会让先入栈的邻居挡住更深的分支，访问顺序不再是深度优先。
+    if (seen.has(currentKey)) continue;
+    seen.add(currentKey);
+    if (parentKey) cameFrom.set(currentKey, parentKey);
     visited.push({ row, col });
-    if (keyOf(row, col) === endKey) break;
+    if (currentKey === endKey) break;
     const nextNodes = neighbors(grid, row, col).reverse();
     for (const [nr, nc] of nextNodes) {
-      const nextKey = keyOf(nr, nc);
-      if (!seen.has(nextKey)) {
-        seen.add(nextKey);
-        cameFrom.set(nextKey, keyOf(row, col));
-        stack.push([nr, nc]);
-      }
+      if (!seen.has(keyOf(nr, nc))) stack.push({ row: nr, col: nc, parentKey: currentKey });
     }
   }
   return result(grid, visited, cameFrom, startKey, endKey);
