@@ -1,4 +1,4 @@
-import { CELL, algorithms, createGrid, generateMaze } from './pathfinding.js';
+import { CELL, algorithms, cellsBetween, createGrid, generateMaze } from './pathfinding.js';
 
 const canvas = document.querySelector('#board');
 const ctx = canvas.getContext('2d');
@@ -6,7 +6,7 @@ const $ = (selector) => document.querySelector(selector);
 const state = {
   rows: 25, cols: 45, grid: createGrid(25, 45),
   start: { row: 12, col: 5 }, end: { row: 12, col: 39 },
-  tool: 'wall', drawing: false, running: false, runId: 0,
+  tool: 'wall', drawing: false, lastPoint: null, covered: CELL.EMPTY, running: false, runId: 0,
   visited: new Set(), path: new Set(), cellWidth: 1, cellHeight: 1
 };
 
@@ -53,7 +53,7 @@ function draw() {
       ctx.fillRect(col * state.cellWidth, row * state.cellHeight, state.cellWidth + .3, state.cellHeight + .3);
       ctx.strokeStyle = 'rgba(88,100,96,.13)'; ctx.lineWidth = .5;
       ctx.strokeRect(col * state.cellWidth, row * state.cellHeight, state.cellWidth, state.cellHeight);
-      if (state.grid[row][col] === CELL.WEIGHT && !state.visited.has(key) && !state.path.has(key)) {
+      if (state.grid[row][col] === CELL.WEIGHT) {
         ctx.fillStyle = 'rgba(87,66,14,.42)';
         ctx.beginPath(); ctx.arc((col + .5) * state.cellWidth, (row + .5) * state.cellHeight, Math.min(state.cellWidth, state.cellHeight) * .10, 0, Math.PI * 2); ctx.fill();
       }
@@ -79,16 +79,29 @@ function setTool(tool) {
   });
 }
 
+// 移动起点或终点。拖动途中经过的格子要还原，只清空最后停下的那一格。
+function moveEndpoint(name, point) {
+  const other = name === 'start' ? state.end : state.start;
+  const old = state[name];
+  if (isPoint(point, other) || isPoint(point, old)) return;
+  state.grid[old.row][old.col] = state.covered;
+  state.covered = state.grid[point.row][point.col];
+  state.grid[point.row][point.col] = CELL.EMPTY;
+  state[name] = point;
+}
+
 function paint(point) {
   if (state.running) return;
-  clearTrace(false);
-  if (state.tool === 'start') {
-    if (!isPoint(point, state.end)) { state.start = point; state.grid[point.row][point.col] = CELL.EMPTY; }
-  } else if (state.tool === 'end') {
-    if (!isPoint(point, state.start)) { state.end = point; state.grid[point.row][point.col] = CELL.EMPTY; }
-  } else if (!isPoint(point, state.start) && !isPoint(point, state.end)) {
-    state.grid[point.row][point.col] = state.tool === 'wall' ? CELL.WALL : state.tool === 'weight' ? CELL.WEIGHT : CELL.EMPTY;
+  prepareMapChange();
+  if (state.tool === 'start' || state.tool === 'end') moveEndpoint(state.tool, point);
+  else {
+    const cell = state.tool === 'wall' ? CELL.WALL : state.tool === 'weight' ? CELL.WEIGHT : CELL.EMPTY;
+    // 指针移动快时，两次事件之间会跨过若干格，需要补齐。
+    for (const p of cellsBetween(state.lastPoint ?? point, point)) {
+      if (!isPoint(p, state.start) && !isPoint(p, state.end)) state.grid[p.row][p.col] = cell;
+    }
   }
+  state.lastPoint = point;
   draw();
 }
 
@@ -101,7 +114,20 @@ function clearTrace(redraw = true) {
   state.runId++;
   state.running = false;
   state.visited.clear(); state.path.clear();
-  if (redraw) { draw(); setStatus('等待实验'); }
+  $('#run').textContent = '▶ 开始寻路';
+  resetMetrics(); setStatus('等待实验');
+  if (redraw) draw();
+}
+
+function prepareMapChange() {
+  clearTrace(false);
+  $('#comparison-note').textContent = '地图已改动，上表是改动前的结果，请重新对比。';
+}
+
+function resetMetrics() {
+  $('#metric-result').textContent = '—';
+  for (const name of ['visited', 'steps', 'cost']) $(`#metric-${name}`).textContent = '0';
+  $('#metric-time').textContent = '0 ms';
 }
 
 function showMetrics(result, elapsed) {
@@ -125,19 +151,21 @@ async function runSelected() {
   state.running = true;
   $('#run').textContent = '■ 停止动画';
   setStatus(`${names[algorithmName]} 正在搜索`, true);
-  const delay = speedDelays[$('#speed').value];
-  const batch = delay === 1 ? 4 : 1;
+  // 每步重新读取，动画途中拖动滑块也能立即生效。
+  const currentDelay = () => speedDelays[$('#speed').value];
   for (let i = 0; i < result.visited.length; i++) {
-    if (runId !== state.runId) return finishRun();
+    if (runId !== state.runId) return;
     const point = result.visited[i];
     if (!isPoint(point, state.start) && !isPoint(point, state.end)) state.visited.add(cellKey(point));
-    if (i % batch === 0) { draw(); await sleep(delay); }
+    const delay = currentDelay();
+    if (delay > 1 || i % 4 === 0) { draw(); await sleep(delay); }
   }
   for (const point of result.path) {
-    if (runId !== state.runId) return finishRun();
+    if (runId !== state.runId) return;
     if (!isPoint(point, state.start) && !isPoint(point, state.end)) state.path.add(cellKey(point));
-    draw(); await sleep(Math.max(8, delay * 1.4));
+    draw(); await sleep(Math.max(8, currentDelay() * 1.4));
   }
+  if (runId !== state.runId) return;
   showMetrics(result, elapsed);
   setStatus(result.found ? `${names[algorithmName]} 完成` : '未找到可行路径');
   finishRun();
@@ -175,7 +203,7 @@ function placeEndpointsAfterMaze() {
   state.end = target;
 }
 
-canvas.addEventListener('pointerdown', (event) => { state.drawing = true; canvas.setPointerCapture(event.pointerId); paint(pointFromEvent(event)); });
+canvas.addEventListener('pointerdown', (event) => { if (event.button !== 0) return; state.drawing = true; state.lastPoint = null; state.covered = CELL.EMPTY; canvas.setPointerCapture(event.pointerId); paint(pointFromEvent(event)); });
 canvas.addEventListener('pointermove', (event) => { if (state.drawing) paint(pointFromEvent(event)); });
 canvas.addEventListener('pointerup', () => { state.drawing = false; });
 canvas.addEventListener('pointercancel', () => { state.drawing = false; });
@@ -183,10 +211,10 @@ document.querySelectorAll('.tool').forEach((button) => button.addEventListener('
 $('#run').addEventListener('click', runSelected);
 $('#compare').addEventListener('click', compareAll);
 $('#clear-path').addEventListener('click', () => clearTrace());
-$('#clear-grid').addEventListener('click', () => { clearTrace(false); state.grid = createGrid(state.rows, state.cols); draw(); setStatus('地图已清空'); });
-$('#maze').addEventListener('click', () => { clearTrace(false); state.grid = generateMaze(state.rows, state.cols); placeEndpointsAfterMaze(); draw(); setStatus('随机迷宫已生成'); });
+$('#clear-grid').addEventListener('click', () => { prepareMapChange(); state.grid = createGrid(state.rows, state.cols); draw(); setStatus('地图已清空'); });
+$('#maze').addEventListener('click', () => { prepareMapChange(); state.grid = generateMaze(state.rows, state.cols); placeEndpointsAfterMaze(); draw(); setStatus('随机迷宫已生成'); });
 $('#weights').addEventListener('click', () => {
-  clearTrace(false);
+  prepareMapChange();
   for (let row = 0; row < state.rows; row++) for (let col = 0; col < state.cols; col++) {
     const point = { row, col };
     if (state.grid[row][col] !== CELL.WALL && !isPoint(point, state.start) && !isPoint(point, state.end) && Math.random() < .13) state.grid[row][col] = CELL.WEIGHT;
